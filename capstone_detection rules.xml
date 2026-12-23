@@ -1,0 +1,81 @@
+<group name="local,audit,">
+  <!-- 1. File creation or execution inside /tmp -->
+  <rule id="100130" level="3">
+    <if_group>audit</if_group>
+    <field name="audit.key">^tmp_activity$</field>
+    <description>HIGH: File created or executed in /tmp ($(audit.file.name)) via $(audit.exe)</description>
+    <mitre>
+      <id>T1059.004</id>
+    </mitre>
+  </rule>
+
+  <!-- 2. Top-level /home directory modification (e.g., ransom note dropped in /home/README.md) -->
+  <rule id="100131" level="8">
+    <if_group>audit</if_group>
+    <field name="audit.key">^home_top_activity$</field>
+    <description>Top-level /home directory modified by $(audit.exe)</description>
+    <mitre>
+      <id>T1486</id>
+    </mitre>
+  </rule>
+
+  <!-- 4a. Silent Base Rule: Failed File Access (Enumeration) -->
+  <rule id="100137" level="1">
+    <if_group>audit</if_group>
+    <field name="audit.key">^file_enum_denied$</field>
+    <options>no_log</options>
+    <description>Auditd: Permission denied accessing $(audit.file.name)</description>
+  </rule>
+
+  <!-- 4b. Composite Alert: Rapid Permission Denied Burst (find / SUID enumeration) -->
+  <rule id="100138" level="8" frequency="14" timeframe="10" ignore="30">
+    <if_matched_sid>100137</if_matched_sid>
+    <same_field>audit.auid</same_field>
+    <description>MEDIUM: Rapid file/directory enumeration detected - 25+ permission denied errors in 15s (AUID $(audit.auid))</description>
+    <mitre>
+      <id>T1083</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="local,suricata,ids,">
+  <!-- 5. Elevate Suricata reverse shell & interactive command alerts (1000015-1000017) to Critical (Level 12) -->
+  <rule id="100135" level="12">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id">^1000016$|^1000020$</field>
+    <description>CRITICAL NIDS: $(alert.signature)</description>
+    <mitre>
+      <id>T1059.004</id>
+    </mitre>
+  </rule>
+
+  <!-- 6. Elevate Suricata CLI HTTP download alerts (1000018-1000019) to High (Level 8) -->
+  <rule id="100136" level="4">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id">^1000018$|^1000019$</field>
+    <description>HIGH NIDS: $(alert.signature)</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="local,audit,ransomware,">
+  <!-- 7a. Silent Stage 1: Catches ALL auditd syscalls (openat, rename, unlink) with key wazuh_fim, hidden from Dashboard -->
+  <rule id="100139" level="1">
+    <if_group>audit</if_group>
+    <field name="audit.key">^wazuh_fim$</field>
+    <options>no_log</options>
+    <description>Auditd: File operation in /home by AUID $(audit.auid)</description>
+  </rule>
+
+  <!-- 7b. Composite Stage 2: Fires Level 12 Critical alert when ONE user modifies/renames 10+ files in /home within 20s -->
+  <rule id="100140" level="12" frequency="24" timeframe="20">
+    <if_matched_sid>100139</if_matched_sid>
+    <same_field>audit.auid</same_field>
+    <description>CRITICAL: Potential Ransomware Activity - Single user (AUID $(audit.auid)) modified/renamed 24+ files in /home within 20 seconds</description>
+    <mitre>
+      <id>T1486</id>
+    </mitre>
+  </rule>
+</group>
