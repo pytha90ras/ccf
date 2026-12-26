@@ -67,7 +67,7 @@ Next, `auditd`:
 
 And finally, Wazuh rules to bring everything together and raise alerts when necessary:
 
-[ccf/capstone_detection rules.xml at main · pytha90ras/ccf](https://github.com/pytha90ras/ccf/blob/main/capstone_detection%20rules.xml)
+[ccf/capstone_detection rules.xml at main · pytha90ras/ccf](https://github.com/pytha90ras/ccf/blob/main/wazuh_rules_capstone.xml)
 
 Having simulated the entire activity, it’s time to investigate and reconstruct from the logs.
 
