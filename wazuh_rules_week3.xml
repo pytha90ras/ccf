@@ -1,1 +1,78 @@
+<group name="local,windows,rdp_attack_chain,powershell,sysmon,">
 
+  <!-- 1. Multiple failed RDP/logon attempts from the same IP -->
+  <rule id="100100" level="10" frequency="5" timeframe="60">
+    <if_matched_sid>60122</if_matched_sid> <!-- Windows Event 4625 (Failed Logon) -->
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>RDP Brute Force: Multiple failed logons from $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!-- 2. Successful logon (Intern) after brute force from the same IP -->
+  <rule id="100101" level="12" timeframe="300">
+    <if_sid>92657</if_sid> <!-- Windows Event 4624 (Successful Logon) -->
+    <if_matched_sid>100100</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Potential Compromise: Successful logon by $(win.eventdata.targetUserName) from brute-forcing IP $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <!-- 3. Login to admin account (Kevin) from an IP that recently brute-forced -->
+  <rule id="100102" level="14" timeframe="600">
+    <if_sid>92657</if_sid>
+    <if_matched_sid>100100</if_matched_sid>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^kevin$</field>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <description>Privilege Escalation: Logon to IT Manager account (Kevin) from recent brute-force IP $(win.eventdata.ipAddress)</description>
+    <mitre>
+      <id>T1078.003</id>
+    </mitre>
+  </rule>
+
+  <!-- 4. Sensitive corporate file read (Security Event ID 4663) -->
+  <rule id="100103" level="10">
+    <if_group>windows_security</if_group>
+    <field name="win.system.eventID">^4663$</field>
+    <field name="win.eventdata.objectName" type="pcre2">(?i)Trade secret\.docx</field>
+    <description>Sensitive File Accessed: $(win.eventdata.objectName) by $(win.eventdata.subjectUserName)</description>
+    <mitre>
+      <id>T1005</id>
+    </mitre>
+  </rule>
+
+<!-- 5. Silently log PowerShell 4104 script blocks (level 3 = searchable in Dashboard, low noise) -->
+  <rule id="100104" level="3">
+    <if_group>windows</if_group>
+    <field name="win.system.channel" type="pcre2">(?i)PowerShell</field>
+    <field name="win.system.eventID">^4104$</field>
+    <description>PowerShell Script Block executed (PID: $(win.system.executionProcessID)) on $(win.system.computer)</description>
+  </rule>
+
+  <!-- 6. High-severity alert when Sysmon Event 3 fires for PowerShell -->
+  <rule id="100105" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.channel" type="pcre2">(?i)Sysmon</field>
+    <field name="win.system.eventID">^3$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\powershell\.exe$|\\pwsh\.exe$</field>
+    <description>PowerShell Exfiltration Suspected: $(win.eventdata.image) (PID: $(win.eventdata.processId)) connected to $(win.eventdata.destinationIp):$(win.eventdata.destinationPort)</description>
+    <mitre>
+      <id>T1041</id>
+      <id>T1059.001</id>
+    </mitre>
+  </rule>
+
+  <!-- 7. Event Log Clearing (System ID 104 / Security ID 1102) -->
+  <rule id="100106" level="14">
+    <if_group>windows_system|windows_security</if_group>
+    <field name="win.system.eventID">^104$|^1102$</field>
+    <description>Defense Evasion: Windows Event Log cleared (ID $(win.system.eventID)) on $(win.system.computer)</description>
+    <mitre>
+      <id>T1070.001</id>
+    </mitre>
+  </rule>
+
+</group>
