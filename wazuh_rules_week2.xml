@@ -1,0 +1,33 @@
+<group name="audit,audit_network,">
+
+  <rule id="100200" level="5">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">net_connect</field>
+    <field name="audit.exe" negate="yes" type="pcre2">^(/var/ossec/|/bin/wazuh-|/usr/share/wazuh-dashboard/)</field>
+    <description>Auditd: Outbound network connect() by $(audit.exe) (auid=$(audit.auid))</description>
+    <group>network_connect,</group>
+  </rule>
+
+  <rule id="100201" level="3">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">net_udp_send</field>
+    <field name="audit.exe" negate="yes" type="pcre2">^(/var/ossec/|/bin/wazuh-|/usr/share/wazuh-dashboard/)</field>
+    <description>Auditd: Socket sendto/sendmsg by $(audit.exe) (auid=$(audit.auid))</description>
+    <group>network_send,</group>
+  </rule>
+
+    <rule id="100202" level="0">
+  <if_sid>100200,100201</if_sid>
+  <match>saddr_fam=local</match>
+  <description>Ignore local UNIX socket connect() calls</description>
+</rule>
+
+  <rule id="100203" level="3">
+    <if_group>windows</if_group>
+    <field name="win.system.channel" type="pcre2">(?i)Sysmon</field>
+    <field name="win.system.eventID">^3$</field>
+    <description>Sysmon Network Connection: $(win.eventdata.image) (PID: $(win.eventdata.processId)) connected to $(win.eventdata.destinationIp):$(win.eventdata.destinationPort)</description>
+    <group>network_connect,</group>
+  </rule>
+  
+</group>
